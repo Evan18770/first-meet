@@ -18,8 +18,8 @@
   const SPECIAL_DATES = {
     '2026-12-24': {
       label:'Christmas Eve',icon:'🎄',dayOff:false,
-      note:'Christmas Eve dinner, or a little coffee under the lights? I’d be quite happy spending a little of it with u ☺️',
-      slots:{evening:'Christmas Eve dinner · after 7 pm',later:'Coffee & Christmas lights · after 8 pm'}
+      note:'A little Christmas Eve dinner with u? I’d be quite happy spending some of it together ☺️',
+      slots:{evening:'Christmas Eve dinner · after 7 pm'}
     },
     '2026-12-25': {
       label:'Christmas Day',icon:'🎁',dayOff:true,
@@ -28,8 +28,8 @@
     },
     '2026-12-31': {
       label:'New Year’s Eve',icon:'✨',dayOff:false,
-      note:'One last little date of 2026? Dinner, coffee, or maybe a countdown together. Whichever feels nice for u.',
-      slots:{evening:'New Year’s Eve dinner · after 7 pm',later:'A little year-end coffee · after 8 pm'}
+      note:'One last little date of 2026? Dinner, or maybe a countdown together. Whichever feels nice for u.',
+      slots:{evening:'New Year’s Eve dinner · after 7 pm'}
     }
   };
   function activitySelection(ids) {
@@ -64,6 +64,27 @@
   }
   function slotLabel(iso,id) {return SPECIAL_DATES[iso]?.slots[id]||SLOTS[id];}
   function occasionLabel(iso) {return dateLabel(iso)+(SPECIAL_DATES[iso]?' · '+SPECIAL_DATES[iso].label:'');}
+  function needsTripCheck(iso) {return iso>config.travelEnd&&iso<'2026-12-21';}
+  function createMusicController(audio,options={}) {
+    let enabled=options.enabled!==false,pending=null;
+    audio.volume=.2;audio.loop=true;audio.preload='auto';audio.autoplay=enabled;
+    const sync=()=>options.onChange?.({enabled,playing:!audio.paused&&!audio.ended,pending:Boolean(pending)});
+    const remember=()=>options.onPreference?.(enabled);
+    function start(){
+      if(!enabled){sync();return Promise.resolve(false);}
+      if(pending)return pending;
+      let result;
+      try{result=audio.play();}catch{sync();return Promise.resolve(false);}
+      pending=Promise.resolve(result).then(()=>{if(!enabled)audio.pause();return enabled&&!audio.paused;},()=>false).finally(()=>{pending=null;sync();});
+      sync();return pending;
+    }
+    function stop(){enabled=false;audio.autoplay=false;audio.pause();remember();sync();}
+    function toggle(){
+      if(enabled&&(!audio.paused||pending)){stop();return Promise.resolve(false);}
+      enabled=true;audio.autoplay=true;remember();return start();
+    }
+    return {start,stop,toggle,sync,resumeOnGesture:()=>enabled&&audio.paused?start():Promise.resolve(!audio.paused)};
+  }
   function validISO(value) {
     if(typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const date = new Date(value + 'T00:00:00Z');
@@ -89,7 +110,8 @@
     const day = new Date(iso+'T00:00:00Z').getUTCDay();
     if(iso === '2026-12-06') return ['morning','lunch','early','evening','flexible','tbc'];
     if(iso === '2026-12-17') return [];
-    if(iso === '2026-12-31') return ['evening','later','countdown','tbc'];
+    if(iso === '2026-12-24') return ['evening','tbc'];
+    if(iso === '2026-12-31') return ['evening','countdown','tbc'];
     if(SPECIAL_DATES[iso]?.dayOff)return ['morning','lunch','afternoon','evening','flexible','tbc'];
     return day === 0 || day === 6
       ? ['morning','lunch','afternoon','evening','flexible','tbc']
@@ -131,7 +153,7 @@
   function hasActivity(state) { return state.activities.length>0 || Boolean(state.idea.trim()); }
   function hasPlan(state) { return ['again','try'].includes(state.intent) && hasDate(state) && hasActivity(state); }
   function planText(state) {
-    const dates=Object.keys(state.dates).sort().map(iso=>`${occasionLabel(iso)} — ${state.dates[iso].map(id=>slotLabel(iso,id)).join(' / ')}${iso>config.travelEnd?' (after-trip availability to confirm)':''}`);
+    const dates=Object.keys(state.dates).sort().map(iso=>`${occasionLabel(iso)} — ${state.dates[iso].map(id=>slotLabel(iso,id)).join(' / ')}${needsTripCheck(iso)?' (after-trip availability to confirm)':''}`);
     const when=dates.length ? dates.join('\n') : state.later==='after-trip'?'After my trip — check dates together':state.later==='not-sure'?'Not sure yet — I’ll let u know':'To be decided together';
     const activities=state.activities.map(id=>ACTIVITIES.find(a=>a.id===id)?.title).filter(Boolean);
     return `Possible dates (Malaysia time):\n${when}\n\nSounds nice:\n${activities.join(' + ')||'To be decided together'}${state.idea.trim()?'\nMy own idea: '+state.idea.trim():''}\n\nThese are possibilities. We’ll confirm the actual plan together.`;
@@ -148,7 +170,7 @@
       subject:kind==='plan'?'Our next little date ♡':kind==='goodbye'?'A little first-date update':'A little note from this corner 💌',
       message:body.trim(),kind,
       ...(kind==='plan'?{first_date:first,possible_dates:JSON.stringify(Object.keys(state.dates).sort().map(date=>({date,timeZone:'Asia/Kuala_Lumpur',times:state.dates[date].map(id=>slotLabel(date,id)),...(SPECIAL_DATES[date]?{occasion:SPECIAL_DATES[date].label}:{})}))),date_flexibility:state.later||'',activities:state.activities.map(id=>ACTIVITIES.find(a=>a.id===id)?.title).join(' + '),own_idea:state.idea.trim()}:{}),
-      page_version:'jie-ning-corner-v2-festive'
+      page_version:'jie-ning-corner-v2-music'
     };
   }
   function validEndpoint(endpoint) { return typeof endpoint==='string' && /^https:\/\/formspree\.io\/f\/[a-zA-Z0-9]+$/.test(endpoint); }
@@ -167,7 +189,7 @@
     } finally {clearTimeout(timeout);}
   }
   if(typeof document==='undefined') {
-    if(typeof module!=='undefined') module.exports={validISO,malaysiaToday,datePolicy,slotsFor,slotLabel,dateLabel,occasionLabel,blankState,sanitizeDraft,hasPlan,planText,buildPayload,validEndpoint,postSubmission,ACTIVITIES,SPECIAL_DATES,activitySelection,toggleActivity,activityReply};
+    if(typeof module!=='undefined') module.exports={validISO,malaysiaToday,datePolicy,slotsFor,slotLabel,dateLabel,occasionLabel,needsTripCheck,createMusicController,blankState,sanitizeDraft,hasPlan,planText,buildPayload,validEndpoint,postSubmission,ACTIVITIES,SPECIAL_DATES,activitySelection,toggleActivity,activityReply};
     return;
   }
   const $ = id=>document.getElementById(id);
@@ -230,7 +252,7 @@
       const iso=`${displayedMonth}-${String(day).padStart(2,'0')}`;const policy=datePolicy(iso);const button=node('button','day',String(day));button.type='button';button.dataset.date=iso;button.disabled=!policy.allowed;
       button.classList.toggle('travel',policy.travel&&!policy.past);button.classList.toggle('weekend',policy.weekend);button.classList.toggle('special',Boolean(policy.special));button.setAttribute('aria-pressed',String(Boolean(state.dates[iso])));
       if(policy.special){const icon=node('span','day-special-icon',policy.special.icon);icon.setAttribute('aria-hidden','true');button.append(icon);button.title=policy.special.label;}
-      button.setAttribute('aria-label',`${occasionLabel(iso)}${policy.reason?' — '+policy.reason:policy.special?.dayOff?' — public holiday, daytime or evening':policy.weekend?' — weekend':' — after work'}${iso>config.travelEnd&&policy.allowed?' — after-trip availability to confirm':''}`);if(policy.reason)button.title=policy.reason;
+      button.setAttribute('aria-label',`${occasionLabel(iso)}${policy.reason?' — '+policy.reason:policy.special?.dayOff?' — public holiday, daytime or evening':policy.weekend?' — weekend':' — after work'}${needsTripCheck(iso)&&policy.allowed?' — after-trip availability to confirm':''}`);if(policy.reason)button.title=policy.reason;
       grid.append(button);
     }
     const festive=$('festiveDates');festive.replaceChildren();festive.hidden=displayedMonth!=='2026-12';
@@ -251,7 +273,7 @@
       for(const slot of slotsFor(iso)){const chip=node('button','time-chip',slotLabel(iso,slot));chip.type='button';chip.dataset.slot=slot;chip.dataset.forDate=iso;chip.setAttribute('aria-pressed',String(state.dates[iso].includes(slot)));chips.append(chip);}card.append(chips);
       if(SPECIAL_DATES[iso])card.append(node('p','date-note festive-note',SPECIAL_DATES[iso].note));
       if(iso==='2026-12-06')card.append(node('p','date-note','I have a sewing class from 4–6 pm. Before that, or an evening together, would be lovely.'));
-      if(iso>config.travelEnd)card.append(node('p','date-note','After your trip, if u’re back by then — we’ll check together.'));
+      if(needsTripCheck(iso))card.append(node('p','date-note','After your trip, if u’re back by then — we’ll check together.'));
       if(!datePolicy(iso).daytimeAllowed)card.append(node('p','date-note','After work only. We can settle the exact time together.'));
       list.append(card);
     }
@@ -375,12 +397,24 @@
   }
   function scrollMemories(){$('memories').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
   $('momentsButton').addEventListener('click',scrollMemories);$('mobileMoments').addEventListener('click',scrollMemories);
-  const audio=$('bgm');audio.volume=.2;
-  $('musicButton').addEventListener('click',async()=>{
-    if(audio.paused){try{await audio.play();$('musicButton').setAttribute('aria-pressed','true');$('musicButton').textContent='♫ music on';}catch{$('musicButton').textContent='♫ tap to retry';}}
-    else{audio.pause();$('musicButton').setAttribute('aria-pressed','false');$('musicButton').textContent='♫ music';}
+  const audio=$('bgm'),musicButton=$('musicButton');let musicUnavailable=false,musicEnabled=true;
+  try{musicEnabled=localStorage.getItem('jieNingCorner:music')!=='off';}catch{}
+  const music=createMusicController(audio,{
+    enabled:musicEnabled,
+    onPreference:enabled=>{try{localStorage.setItem('jieNingCorner:music',enabled?'on':'off');}catch{}},
+    onChange:({enabled,playing,pending})=>{
+      musicButton.setAttribute('aria-pressed',String(playing));
+      musicButton.textContent=musicUnavailable?'♫ unavailable':playing?'♫ music on':!enabled?'♫ music off':pending?'♫ starting…':'♫ tap for music';
+    }
   });
-  audio.addEventListener('error',()=>{$('musicButton').textContent='♫ unavailable';$('musicButton').setAttribute('aria-pressed','false');});
+  musicButton.addEventListener('click',()=>music.toggle());
+  for(const eventName of ['pointerup','click','keydown'])document.addEventListener(eventName,event=>{
+    if(!event.isTrusted||event.target.closest?.('#musicButton')||musicUnavailable)return;
+    music.resumeOnGesture();
+  },{capture:true,passive:true});
+  for(const eventName of ['play','pause','ended'])audio.addEventListener(eventName,music.sync);
+  audio.addEventListener('error',()=>{musicUnavailable=true;music.sync();});
+  music.start();
   function closeReset(){$('resetPanel').hidden=true;document.querySelector('.site-header').inert=false;document.querySelector('main').inert=false;document.querySelector('.site-footer').inert=false;resetFocus?.focus();}
   document.querySelectorAll('[data-reset]').forEach(button=>button.addEventListener('click',()=>{resetFocus=button;$('resetPanel').hidden=false;document.querySelector('.site-header').inert=true;document.querySelector('main').inert=true;document.querySelector('.site-footer').inert=true;$('cancelReset').focus();}));
   $('cancelReset').addEventListener('click',closeReset);

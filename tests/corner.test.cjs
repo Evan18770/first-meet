@@ -53,7 +53,7 @@ test('submitted visitors return to the little corner; rejection stays on its res
 test('summary preserves each date-time pair and marks post-trip dates as tentative',()=>{
  const payload=c.buildPayload(base(),'plan');const dates=JSON.parse(payload.possible_dates);
  assert.deepEqual(dates.map(d=>[d.date,d.times]),[['2026-12-06',['Lunch']],['2026-12-31',['New Year’s Eve dinner · after 7 pm']]]);
- assert(payload.message.includes('after-trip availability to confirm'));
+ assert(!payload.message.includes('after-trip availability to confirm'));
  assert(payload.message.includes('A tiny craft adventure + Coffee & dessert'));
  assert(payload.message.includes(base().message));
 });
@@ -125,4 +125,55 @@ test('replies adapt to both the number of choices and their combination, indepen
  assert.equal(c.activityReply(['coffee','craft']),c.activityReply(['craft','coffee']));
  assert.notEqual(c.activityReply(['coffee','craft']),c.activityReply(['coffee','makan']));
  assert.notEqual(c.activityReply(['coffee','craft']),c.activityReply(['coffee','craft','you-decide']));
+});
+
+
+test('24 and 31 December remove 8 pm without removing other weekdays’ 8 pm option',()=>{
+ for(const date of ['2026-12-24','2026-12-31'])assert(!c.slotsFor(date).includes('later'));
+ assert(c.slotsFor('2026-12-23').includes('later'));
+ assert(c.slotsFor('2026-12-31').includes('countdown'));
+ const s=c.sanitizeDraft({...base(),dates:{'2026-12-24':['later'],'2026-12-31':['later','countdown']}},now);
+ assert.deepEqual(s.dates,{'2026-12-24':['tbc'],'2026-12-31':['countdown']});
+ assert(!c.buildPayload(s,'plan').message.includes('after 8 pm'));
+});
+test('trip reminders end at 20 December in candidate dates and their summaries',()=>{
+ assert(c.needsTripCheck('2026-12-18'));assert(c.needsTripCheck('2026-12-20'));
+ for(const date of ['2026-12-21','2026-12-24','2026-12-31'])assert(!c.needsTripCheck(date));
+ const s={...base(),dates:{'2026-12-20':['lunch'],'2026-12-21':['evening'],'2026-12-31':['countdown']}};
+ const lines=c.planText(s).split('\n');
+ assert(lines.find(line=>line.includes('20 Dec')).includes('after-trip'));
+ assert(!lines.find(line=>line.includes('21 Dec')).includes('after-trip'));
+ assert(!lines.find(line=>line.includes('31 Dec')).includes('after-trip'));
+});
+function fakeAudio(blocked=false){
+ return {paused:true,ended:false,attempts:0,blocked,
+  play(){this.attempts++;if(this.blocked)return Promise.reject(new Error('NotAllowedError'));this.paused=false;return Promise.resolve();},
+  pause(){this.paused=true;}
+ };
+}
+test('music defaults on at a quiet volume and starts automatically when permitted',async()=>{
+ const audio=fakeAudio(),updates=[];const music=c.createMusicController(audio,{onChange:s=>updates.push(s)});
+ assert.equal(audio.autoplay,true);assert.equal(audio.volume,.2);assert.equal(audio.loop,true);
+ assert.equal(await music.start(),true);assert.equal(audio.paused,false);assert.equal(updates.at(-1).playing,true);
+});
+test('blocked autoplay stays ready to resume on the first permitted user interaction',async()=>{
+ const audio=fakeAudio(true),updates=[];const music=c.createMusicController(audio,{onChange:s=>updates.push(s)});
+ assert.equal(await music.start(),false);assert.equal(updates.at(-1).enabled,true);assert.equal(audio.paused,true);
+ audio.blocked=false;assert.equal(await music.resumeOnGesture(),true);assert.equal(audio.paused,false);
+});
+test('explicitly switching music off prevents unrelated clicks from restarting it',async()=>{
+ const audio=fakeAudio(),preferences=[];const music=c.createMusicController(audio,{onPreference:on=>preferences.push(on)});
+ await music.start();await music.toggle();const attempts=audio.attempts;
+ assert.equal(audio.paused,true);assert.equal(audio.autoplay,false);
+ await music.resumeOnGesture();assert.equal(audio.attempts,attempts);assert.deepEqual(preferences,[false]);
+});
+test('a remembered off preference is respected until the visitor switches music on',async()=>{
+ const audio=fakeAudio(),preferences=[];const music=c.createMusicController(audio,{enabled:false,onPreference:on=>preferences.push(on)});
+ await music.start();await music.resumeOnGesture();assert.equal(audio.attempts,0);
+ await music.toggle();assert.equal(audio.paused,false);assert.deepEqual(preferences,[true]);
+});
+test('switching off during a pending play request does not allow delayed playback',async()=>{
+ let resolvePlay;const audio=fakeAudio();audio.play=function(){this.attempts++;return new Promise(resolve=>{resolvePlay=()=>{this.paused=false;resolve();};});};
+ const music=c.createMusicController(audio);const pending=music.start();await music.toggle();resolvePlay();await pending;
+ assert.equal(audio.paused,true);assert.equal(audio.autoplay,false);
 });

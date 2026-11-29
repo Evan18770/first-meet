@@ -33,6 +33,12 @@ Dates run through 31 December 2026. Ordinary weekdays offer evening times. Chris
 
 Visitors can select any number of the five choices, including all of them. “U decide” can be combined with favourites to delegate the final plan. Personal replies follow both the activity combination and how many options were selected. All choices survive draft reloads and are included in submitted summaries.
 
+## Background music
+
+Music is enabled by default at 20% volume. If the browser blocks autoplay, the first real page interaction retries playback. The music button can pause it, and an explicit off preference is retained for later visits.
+
+Trip reminder text is shown only for 18–20 December, and not for dates from 21 December onward. The 24 and 31 December calendars do not offer an 8 pm slot.
+
 ## Checks
 
 Run `node --test tests/corner.test.cjs` for calendar boundaries, Malaysian time, draft recovery, separate date/time pairs, route-specific submissions and delivery error handling. Run `node --check corner.js` for syntax.
