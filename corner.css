@@ -14,3 +14,6 @@
 /* Keep activity copy readable on phones rather than squeezing it into two columns. */
 .choice-row>span:nth-child(2){min-width:0;flex:1}
 @media(max-width:480px){.activity-choices{grid-template-columns:1fr}.activity-choices .choice{padding:14px}.activity-choices .choice-icon{font-size:1.35rem}.activity-choices .choice-check{margin-top:4px}.activity-choices .choice-row{gap:12px}.activity-choices strong{font-size:1rem}.activity-choices small{font-size:.875rem}}
+
+.brand-short{display:none}
+@media(max-width:849px){.brand-copy{display:none}.brand-short{display:inline}.site-header .reset-button{display:inline-block}.header-actions{gap:10px}}
