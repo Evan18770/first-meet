@@ -1,6 +1,6 @@
 /* Public settings. Never put passwords or private API keys here. */
 window.CORNER_CONFIG = {
-  formEndpoint: '',
+  formEndpoint: 'https://formspree.io/f/mgakbrpe',
   endDate: '2026-12-31',
   travelStart: '2026-12-12',
   travelEnd: '2026-12-17',
