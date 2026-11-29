@@ -27,7 +27,11 @@ Append another object to `memories` in `corner-config.js`, using the same fields
 
 ## Date rules
 
-Dates run through 31 December 2026. Weekdays offer evening times. The 12–17 December travel block is provisional; later dates explicitly require checking availability. On 6 December the 4–6 pm class is protected. Update the configuration and slot rules if plans change.
+Dates run through 31 December 2026. Ordinary weekdays offer evening times. Christmas Eve and New Year’s Eve have festive evening options; Christmas Day offers daytime and evening choices as a public holiday. The 12–17 December travel block is provisional; later dates explicitly require checking availability. On 6 December the 4–6 pm class is protected. Update the configuration and slot rules if plans change.
+
+## Activity choices
+
+Visitors can select any number of the five choices, including all of them. “U decide” can be combined with favourites to delegate the final plan. Personal replies follow both the activity combination and how many options were selected. All choices survive draft reloads and are included in submitted summaries.
 
 ## Checks
 

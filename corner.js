@@ -9,12 +9,61 @@
     {id:'makan',icon:'🍽️',title:'Another makan date',description:'Good food, and getting to know u a little better.',reply:'Good food and your company. I’m quite happy with that plan haha.'},
     {id:'craft',icon:'🧵',title:'A tiny craft adventure',description:'Beginner friendly. Hopefully teacher friendly too haha.',reply:'Let’s try to graduate together, rather than get remembered by the teacher haha.'},
     {id:'christmas',icon:'✨',title:'A Christmas wander',description:'A few lights, a little walk, maybe a coffee.',reply:'A little Christmas sparkle and some time with u. That sounds nice ☺️'},
-    {id:'you-decide',icon:'🎲',title:'U decide, I’ll show up',description:'You bring yourself. I’ll plan something nice.',reply:'Okay, I’ll plan something nice. U just bring yourself ☺️'}
+    {id:'you-decide',icon:'🎲',title:'U decide, I’ll show up',description:'Pick your favourites too, if u like. I’ll sort out the little details.',reply:'Okay, I’ll plan something nice. U just bring yourself ☺️'}
   ];
   const SLOTS = {
     morning:'Morning', lunch:'Lunch', afternoon:'Afternoon', early:'Before 4 pm',
-    evening:'Evening · after 7 pm', later:'Evening · after 8 pm', flexible:'Flexible', tbc:'Time to confirm'
+    evening:'Evening · after 7 pm', later:'Evening · after 8 pm', countdown:'Count down to 2027 together · after 9 pm', flexible:'Flexible', tbc:'Time to confirm'
   };
+  const SPECIAL_DATES = {
+    '2026-12-24': {
+      label:'Christmas Eve',icon:'🎄',dayOff:false,
+      note:'Christmas Eve dinner, or a little coffee under the lights? I’d be quite happy spending a little of it with u ☺️',
+      slots:{evening:'Christmas Eve dinner · after 7 pm',later:'Coffee & Christmas lights · after 8 pm'}
+    },
+    '2026-12-25': {
+      label:'Christmas Day',icon:'🎁',dayOff:true,
+      note:'A slow Christmas morning, a cosy lunch, or a little evening sparkle — any of those with u sounds lovely.',
+      slots:{morning:'A slow Christmas morning',lunch:'Christmas lunch',afternoon:'A cosy Christmas afternoon',evening:'Christmas dinner & lights'}
+    },
+    '2026-12-31': {
+      label:'New Year’s Eve',icon:'✨',dayOff:false,
+      note:'One last little date of 2026? Dinner, coffee, or maybe a countdown together. Whichever feels nice for u.',
+      slots:{evening:'New Year’s Eve dinner · after 7 pm',later:'A little year-end coffee · after 8 pm'}
+    }
+  };
+  function activitySelection(ids) {
+    return Array.isArray(ids) ? [...new Set(ids)].filter(id=>ACTIVITIES.some(a=>a.id===id)) : [];
+  }
+  function toggleActivity(ids,id) {
+    const selected=activitySelection(ids);
+    if(!ACTIVITIES.some(a=>a.id===id))return selected;
+    return selected.includes(id)?selected.filter(value=>value!==id):[...selected,id];
+  }
+  function activityReply(ids) {
+    const selected=activitySelection(ids),delegated=selected.includes('you-decide');
+    const favourites=ACTIVITIES.filter(a=>a.id!=='you-decide'&&selected.includes(a.id));
+    const key=favourites.map(a=>a.id).join('+');
+    if(selected.length===ACTIVITIES.length)return 'All of them, and u’re leaving the planning to me too? Wah, now I have a little wish list of things to try with u. We’ll start with one lovely date, haha ☺️';
+    if(!favourites.length)return delegated?ACTIVITIES.find(a=>a.id==='you-decide').reply:'';
+    const combinations={
+      'coffee+makan':'A meal, then coffee? That sounds like a very nice excuse to spend a little longer with u haha.',
+      'coffee+craft':'Make something slightly questionable, then reward ourselves with coffee? I like this plan already haha.',
+      'coffee+christmas':'Christmas lights, coffee, and u. That’s quite a lovely combination ☺️',
+      'makan+craft':'A little making, a little makan. Hopefully we’re better at eating than crafting haha.',
+      'makan+christmas':'Good food and a little Christmas sparkle? I’ll find somewhere nice for us.',
+      'craft+christmas':'A handmade little something and a Christmas wander? This one feels extra cute.',
+      'coffee+makan+craft':'Three little favourites? Make something, makan something, sip something… u’ve given me a very cute shortlist haha.',
+      'coffee+makan+christmas':'Food, coffee, and Christmas lights. Wah, u’ve picked a very cosy little adventure ☺️',
+      'coffee+craft+christmas':'Something handmade, something sweet, a little Christmas sparkle. I’m already quite fond of this idea.',
+      'makan+craft+christmas':'Makan, making things, and a little festive wandering? Plenty of little possibilities for a lovely date.',
+      'coffee+makan+craft+christmas':'All four little adventures? Wah, now I have a tiny wish list of things to try with u. We’ll start with one lovely date, haha.'
+    };
+    const text=combinations[key]||favourites[0].reply;
+    return text+(delegated?' And the little details? Leave those to me ☺️':'');
+  }
+  function slotLabel(iso,id) {return SPECIAL_DATES[iso]?.slots[id]||SLOTS[id];}
+  function occasionLabel(iso) {return dateLabel(iso)+(SPECIAL_DATES[iso]?' · '+SPECIAL_DATES[iso].label:'');}
   function validISO(value) {
     if(typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const date = new Date(value + 'T00:00:00Z');
@@ -29,9 +78,10 @@
     if(!validISO(iso)) return {allowed:false,reason:'Invalid date'};
     const day = new Date(iso+'T00:00:00Z').getUTCDay();
     const weekend = day === 0 || day === 6;
+    const special = SPECIAL_DATES[iso]||null;
     const travel = iso >= settings.travelStart && iso <= settings.travelEnd;
     const past = iso <= malaysiaToday(now);
-    return {weekend,travel,past,afterTrip:iso>settings.travelEnd,
+    return {weekend,special,daytimeAllowed:weekend||Boolean(special?.dayOff),travel,past,afterTrip:iso>settings.travelEnd,
       allowed:!past && !travel && iso <= settings.endDate,
       reason:travel?'Kept aside for your trip':past?'This date has passed or is today':iso>settings.endDate?'Outside this little calendar':''};
   }
@@ -39,6 +89,8 @@
     const day = new Date(iso+'T00:00:00Z').getUTCDay();
     if(iso === '2026-12-06') return ['morning','lunch','early','evening','flexible','tbc'];
     if(iso === '2026-12-17') return [];
+    if(iso === '2026-12-31') return ['evening','later','countdown','tbc'];
+    if(SPECIAL_DATES[iso]?.dayOff)return ['morning','lunch','afternoon','evening','flexible','tbc'];
     return day === 0 || day === 6
       ? ['morning','lunch','afternoon','evening','flexible','tbc']
       : ['evening','later','tbc'];
@@ -57,8 +109,7 @@
     clean.firstDate = ['nice','not-great'].includes(raw.firstDate) ? raw.firstDate : null;
     clean.intent = ['again','try','stop'].includes(raw.intent) ? raw.intent : null;
     clean.later = ['not-sure','after-trip'].includes(raw.later) ? raw.later : null;
-    clean.activities = Array.isArray(raw.activities) ? [...new Set(raw.activities)].filter(id=>ACTIVITIES.some(a=>a.id===id)).slice(0,2) : [];
-    if(clean.activities.includes('you-decide')) clean.activities = ['you-decide'];
+    clean.activities = activitySelection(raw.activities);
     for(const field of ['idea','message','goodbyeMessage','quickMessage']) clean[field] = cleanString(raw[field],field==='idea'?300:3000);
     if(raw.dates && typeof raw.dates === 'object' && !Array.isArray(raw.dates)) {
       for(const iso of Object.keys(raw.dates).sort()) {
@@ -80,7 +131,7 @@
   function hasActivity(state) { return state.activities.length>0 || Boolean(state.idea.trim()); }
   function hasPlan(state) { return ['again','try'].includes(state.intent) && hasDate(state) && hasActivity(state); }
   function planText(state) {
-    const dates=Object.keys(state.dates).sort().map(iso=>`${dateLabel(iso)} — ${state.dates[iso].map(id=>SLOTS[id]).join(' / ')}${iso>config.travelEnd?' (after-trip availability to confirm)':''}`);
+    const dates=Object.keys(state.dates).sort().map(iso=>`${occasionLabel(iso)} — ${state.dates[iso].map(id=>slotLabel(iso,id)).join(' / ')}${iso>config.travelEnd?' (after-trip availability to confirm)':''}`);
     const when=dates.length ? dates.join('\n') : state.later==='after-trip'?'After my trip — check dates together':state.later==='not-sure'?'Not sure yet — I’ll let u know':'To be decided together';
     const activities=state.activities.map(id=>ACTIVITIES.find(a=>a.id===id)?.title).filter(Boolean);
     return `Possible dates (Malaysia time):\n${when}\n\nSounds nice:\n${activities.join(' + ')||'To be decided together'}${state.idea.trim()?'\nMy own idea: '+state.idea.trim():''}\n\nThese are possibilities. We’ll confirm the actual plan together.`;
@@ -96,8 +147,8 @@
     return {
       subject:kind==='plan'?'Our next little date ♡':kind==='goodbye'?'A little first-date update':'A little note from this corner 💌',
       message:body.trim(),kind,
-      ...(kind==='plan'?{first_date:first,possible_dates:JSON.stringify(Object.keys(state.dates).sort().map(date=>({date,timeZone:'Asia/Kuala_Lumpur',times:state.dates[date].map(id=>SLOTS[id])}))),date_flexibility:state.later||'',activities:state.activities.map(id=>ACTIVITIES.find(a=>a.id===id)?.title).join(' + '),own_idea:state.idea.trim()}:{}),
-      page_version:'jie-ning-corner-v2'
+      ...(kind==='plan'?{first_date:first,possible_dates:JSON.stringify(Object.keys(state.dates).sort().map(date=>({date,timeZone:'Asia/Kuala_Lumpur',times:state.dates[date].map(id=>slotLabel(date,id)),...(SPECIAL_DATES[date]?{occasion:SPECIAL_DATES[date].label}:{})}))),date_flexibility:state.later||'',activities:state.activities.map(id=>ACTIVITIES.find(a=>a.id===id)?.title).join(' + '),own_idea:state.idea.trim()}:{}),
+      page_version:'jie-ning-corner-v2-festive'
     };
   }
   function validEndpoint(endpoint) { return typeof endpoint==='string' && /^https:\/\/formspree\.io\/f\/[a-zA-Z0-9]+$/.test(endpoint); }
@@ -116,7 +167,7 @@
     } finally {clearTimeout(timeout);}
   }
   if(typeof document==='undefined') {
-    if(typeof module!=='undefined') module.exports={validISO,malaysiaToday,datePolicy,slotsFor,dateLabel,blankState,sanitizeDraft,hasPlan,planText,buildPayload,validEndpoint,postSubmission,ACTIVITIES};
+    if(typeof module!=='undefined') module.exports={validISO,malaysiaToday,datePolicy,slotsFor,slotLabel,dateLabel,occasionLabel,blankState,sanitizeDraft,hasPlan,planText,buildPayload,validEndpoint,postSubmission,ACTIVITIES,SPECIAL_DATES,activitySelection,toggleActivity,activityReply};
     return;
   }
   const $ = id=>document.getElementById(id);
@@ -177,26 +228,37 @@
     const length=new Date(Date.UTC(year,month,0)).getUTCDate();
     for(let day=1;day<=length;day++){
       const iso=`${displayedMonth}-${String(day).padStart(2,'0')}`;const policy=datePolicy(iso);const button=node('button','day',String(day));button.type='button';button.dataset.date=iso;button.disabled=!policy.allowed;
-      button.classList.toggle('travel',policy.travel&&!policy.past);button.classList.toggle('weekend',policy.weekend);button.setAttribute('aria-pressed',String(Boolean(state.dates[iso])));
-      button.setAttribute('aria-label',`${dateLabel(iso)}${policy.reason?' — '+policy.reason:policy.weekend?' — weekend':' — after work'}${iso>config.travelEnd&&policy.allowed?' — after-trip availability to confirm':''}`);if(policy.reason)button.title=policy.reason;
+      button.classList.toggle('travel',policy.travel&&!policy.past);button.classList.toggle('weekend',policy.weekend);button.classList.toggle('special',Boolean(policy.special));button.setAttribute('aria-pressed',String(Boolean(state.dates[iso])));
+      if(policy.special){const icon=node('span','day-special-icon',policy.special.icon);icon.setAttribute('aria-hidden','true');button.append(icon);button.title=policy.special.label;}
+      button.setAttribute('aria-label',`${occasionLabel(iso)}${policy.reason?' — '+policy.reason:policy.special?.dayOff?' — public holiday, daytime or evening':policy.weekend?' — weekend':' — after work'}${iso>config.travelEnd&&policy.allowed?' — after-trip availability to confirm':''}`);if(policy.reason)button.title=policy.reason;
       grid.append(button);
+    }
+    const festive=$('festiveDates');festive.replaceChildren();festive.hidden=displayedMonth!=='2026-12';
+    for(const [iso,special] of Object.entries(SPECIAL_DATES)){
+      const button=node('button','festive-date');button.type='button';button.dataset.date=iso;button.disabled=!datePolicy(iso).allowed;
+      button.setAttribute('aria-pressed',String(Boolean(state.dates[iso])));button.setAttribute('aria-label',`Choose ${occasionLabel(iso)}`);
+      const icon=node('span','festive-icon',special.icon);icon.setAttribute('aria-hidden','true');
+      button.append(icon,node('strong','',iso.slice(-2)+' Dec'),node('span','festive-label',special.label));festive.append(button);
     }
   }
   function renderDates(){
     const list=$('selectedDates');list.replaceChildren();const selected=Object.keys(state.dates).sort();
     for(const iso of selected){
-      const card=node('div','date-card'),header=node('div','date-card-header');header.append(node('span','',dateLabel(iso)));
+      const card=node('div','date-card'),header=node('div','date-card-header');header.append(node('span','',occasionLabel(iso)));
+      if(SPECIAL_DATES[iso])card.classList.add('festive-card');
       const remove=node('button','remove-date','×');remove.type='button';remove.dataset.removeDate=iso;remove.setAttribute('aria-label','Remove '+dateLabel(iso));header.append(remove);card.append(header);
       const chips=node('div','time-chips');chips.setAttribute('role','group');chips.setAttribute('aria-label','Possible times for '+dateLabel(iso));
-      for(const slot of slotsFor(iso)){const chip=node('button','time-chip',SLOTS[slot]);chip.type='button';chip.dataset.slot=slot;chip.dataset.forDate=iso;chip.setAttribute('aria-pressed',String(state.dates[iso].includes(slot)));chips.append(chip);}card.append(chips);
+      for(const slot of slotsFor(iso)){const chip=node('button','time-chip',slotLabel(iso,slot));chip.type='button';chip.dataset.slot=slot;chip.dataset.forDate=iso;chip.setAttribute('aria-pressed',String(state.dates[iso].includes(slot)));chips.append(chip);}card.append(chips);
+      if(SPECIAL_DATES[iso])card.append(node('p','date-note festive-note',SPECIAL_DATES[iso].note));
       if(iso==='2026-12-06')card.append(node('p','date-note','I have a sewing class from 4–6 pm. Before that, or an evening together, would be lovely.'));
       if(iso>config.travelEnd)card.append(node('p','date-note','After your trip, if u’re back by then — we’ll check together.'));
-      if(!datePolicy(iso).weekend)card.append(node('p','date-note','After work only. We can settle the exact time together.'));
+      if(!datePolicy(iso).daytimeAllowed)card.append(node('p','date-note','After work only. We can settle the exact time together.'));
       list.append(card);
     }
     document.querySelectorAll('[data-later]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.later===state.later)));
     $('availabilityNext').disabled=!hasDate(state);
-    reply('dateReply',state.later==='after-trip'?'Go enjoy your trip first. We’ll find a little slot when u’re back ☺️':state.later==='not-sure'?'No rush. This question can wait — the next one is more fun haha.':selected.length>1?'Wah, suddenly I have options haha.':selected.length===1?'A little possibility found ☺️ We’ll confirm together.':'');
+    const festiveCount=selected.filter(iso=>SPECIAL_DATES[iso]).length;
+    reply('dateReply',state.later==='after-trip'?'Go enjoy your trip first. We’ll find a little slot when u’re back ☺️':state.later==='not-sure'?'No rush. This question can wait — the next one is more fun haha.':festiveCount>1?'A few extra-special possibilities ☺️ Let’s see which one works for both of us.':selected.length===1&&festiveCount?SPECIAL_DATES[selected[0]].note:selected.length>1?'Wah, suddenly I have options haha.':selected.length===1?'A little possibility found ☺️ We’ll confirm together.':'');
   }
   function renderActivities(){
     const group=$('activityChoices');group.replaceChildren();
@@ -205,7 +267,10 @@
       const row=node('span','choice-row'),icon=node('span','choice-icon',activity.icon),text=node('span');icon.setAttribute('aria-hidden','true');text.append(node('strong','',activity.title),node('small','',activity.description));const check=node('span','choice-check','✓');check.setAttribute('aria-hidden','true');row.append(icon,text,check);button.append(row);group.append(button);
     }
     $('activityNext').disabled=!hasActivity(state);
-    reply('activityReply',state.activities.length>1?'A little of both? That sounds like a lovely little plan.':ACTIVITIES.find(a=>a.id===state.activities[0])?.reply||'');
+    const all=state.activities.length===ACTIVITIES.length;
+    $('selectAllActivities').textContent=all?'Clear my choices':'All of them sound nice';$('selectAllActivities').setAttribute('aria-pressed',String(all));
+    $('activityCount').textContent=state.activities.length?`${state.activities.length} ${state.activities.length===1?'choice':'choices'} picked`:'';
+    reply('activityReply',activityReply(state.activities));
   }
   function renderSummary(){
     const plan=state.noteContext==='plan';$('summaryDetails').hidden=!plan;if(plan)$('summaryContent').textContent=planText(state);
@@ -230,11 +295,13 @@
   $('availabilityBack').addEventListener('click',()=>show(state.firstDate==='not-great'?'reflection':'welcome'));
   $('availabilityNext').addEventListener('click',()=>{pruneDates();if(hasDate(state))show('activity');else{renderCalendar();renderDates();}});
   document.querySelectorAll('[data-month]').forEach(button=>button.addEventListener('click',()=>{displayedMonth=button.dataset.month;renderCalendar();}));
-  $('calendarGrid').addEventListener('click',event=>{
+  function selectCalendarDate(event){
     const button=event.target.closest('[data-date]');if(!button||button.disabled)return;const iso=button.dataset.date;if(!datePolicy(iso).allowed)return;
     if(state.dates[iso])delete state.dates[iso];else state.dates[iso]=['tbc'];state.later=null;save();renderCalendar();renderDates();
     $('calendarGrid').querySelector(`[data-date="${iso}"]`)?.focus({preventScroll:true});
-  });
+  }
+  $('calendarGrid').addEventListener('click',selectCalendarDate);
+  $('festiveDates').addEventListener('click',selectCalendarDate);
   $('selectedDates').addEventListener('click',event=>{
     const remove=event.target.closest('[data-remove-date]');if(remove){delete state.dates[remove.dataset.removeDate];save();renderCalendar();renderDates();return;}
     const chip=event.target.closest('[data-slot]');if(chip)updateTimes(chip.dataset.forDate,chip.dataset.slot);
@@ -242,11 +309,10 @@
   document.querySelectorAll('[data-later]').forEach(button=>button.addEventListener('click',()=>{state.later=state.later===button.dataset.later?null:button.dataset.later;if(state.later)state.dates={};save();renderCalendar();renderDates();}));
   $('activityChoices').addEventListener('click',event=>{
     const button=event.target.closest('[data-activity]');if(!button)return;const id=button.dataset.activity;
-    if(state.activities.includes(id))state.activities=state.activities.filter(value=>value!==id);
-    else if(id==='you-decide')state.activities=[id];
-    else{state.activities=state.activities.filter(value=>value!=='you-decide');if(state.activities.length>=2){reply('activityReply','Two little favourites are plenty. Unpick one if u’d like to swap ☺️');return;}state.activities.push(id);}
+    state.activities=toggleActivity(state.activities,id);
     save();renderActivities();[...document.querySelectorAll('[data-activity]')].find(el=>el.dataset.activity===id)?.focus({preventScroll:true});
   });
+  $('selectAllActivities').addEventListener('click',()=>{state.activities=state.activities.length===ACTIVITIES.length?[]:ACTIVITIES.map(a=>a.id);save();renderActivities();});
   $('activityIdea').addEventListener('input',event=>{state.idea=event.target.value.slice(0,300);save();$('activityNext').disabled=!hasActivity(state);});
   $('activityNext').addEventListener('click',()=>{if(hasActivity(state)){state.noteContext='plan';state.noteReturn='activity';show('note');$('summaryDetails').open=true;}});
   $('editPlanButton').addEventListener('click',()=>show('availability'));
@@ -305,7 +371,7 @@
   if(!deliveryReady){
     $('sendButton').textContent='Copy for our Instagram chat 💌';$('goodbyeSend').textContent='Copy for our Instagram chat';$('quickSend').textContent='Copy for our Instagram chat 💌';
     document.querySelectorAll('[data-copy]').forEach(button=>button.hidden=true);$('goodbyeCopy').hidden=true;$('quickCopy').hidden=true;
-    for(const id of ['deliveryNote','goodbyeDelivery','quickDelivery'])$(id).textContent='For now, copy your choices or note and paste them into our Instagram chat.';
+    for(const id of ['deliveryNote','goodbyeDelivery','quickDelivery']){const label=$(id);if(label)label.textContent='For now, copy your choices or note and paste them into our Instagram chat.';}
   }
   function scrollMemories(){$('memories').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
   $('momentsButton').addEventListener('click',scrollMemories);$('mobileMoments').addEventListener('click',scrollMemories);
