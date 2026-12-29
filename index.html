@@ -75,6 +75,7 @@
       color: white;
     }
     button:disabled { opacity: .62; cursor: wait; }
+    .password-hint { margin: 0 0 2px; font-size: 14px; }
     #lockStatus { min-height: 20px; margin: 0; font-size: 14px; }
     noscript p { margin: 12px 0 0; }
   </style>
@@ -87,7 +88,8 @@
     <p>A quiet little place, just for us.</p>
     <form id="unlockForm" method="post">
       <label for="cornerPassword">Password</label>
-      <input id="cornerPassword" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <input id="cornerPassword" type="password" inputmode="numeric" autocomplete="current-password" aria-describedby="passwordHint" required>
+      <p class="password-hint" id="passwordHint">A little hint… your birthday.</p>
       <button id="unlockButton" type="submit" disabled>Open the corner</button>
       <p id="lockStatus" role="status" aria-live="polite"></p>
     </form>
